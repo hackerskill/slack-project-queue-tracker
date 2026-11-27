@@ -6,12 +6,11 @@ A Slack Bot which fetches queue from a base url and can be called using both sla
 
 ## Features
 
-- **Slack Bot** Integrates into the Slack workspace.
-- **Dual Usage Approach** Can be called using both slash command and app mention.
-- **Socket Mode** Utilises socket mode to maintain persistent connection.
-- **Notifications** Sends notifications when new project is added or queue hits zero.
-- **Toggle** Notifications can be toggled using variables for specific operation.
-- **Threading** Automatically threads message when app is used using app mention.
+1. This can be called using both slash command and app mention.
+2. Sends notifications when new project is added or queue hits zero, the channel for this can be set in .env.
+3. The variable in the code can be set to toggle the notifications direclty.
+4. Automatically threads message when app is used using app mention.
+5. Fetches queue directly from API on each call to provide accurate reponses.
 
 ## Setup
 
