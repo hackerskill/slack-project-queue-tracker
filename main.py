@@ -19,7 +19,7 @@ old_projects=None
 new_project_notifications=True
 queue_empty_notifications=True
 
-app=App(token=bot_token)
+app=App(token=bot_token, signing_secret=os.environ.get("SLACK_SIGNING_SECRET"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -161,4 +161,7 @@ def handle_bot_ping(event, say, logger):
     new_project_update(total_projects, project_t1, project_t2, logger)
 
 if __name__ == "__main__":
-    SocketModeHandler(app, app_token).start()
+    if os.environ.get("SLACK_APP_TOKEN"):
+        SocketModeHandler(app, os.environ["SLACK_APP_TOKEN"]).start()
+    else:
+        app.start(port=int(os.environ.get("PORT", 3000)))
