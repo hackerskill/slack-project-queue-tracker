@@ -42,10 +42,10 @@ def handle_bot_ping(event, say, logger):
     respond_fn=lambda text: say(text=text, thread_ts=thread_timestamp)
     user_id = event["user"]
 
-    get_queue_status(respond_fn, logger, endpoint, notifications, old_projects, channel_id, app)
+    if rate_limit(user_id, logger):
+        return
 
-    if rate_limits:
-        rate_limit(user_id, logger)
+    get_queue_status(respond_fn, logger, endpoint, notifications, old_projects, channel_id, app)
 
 if __name__ == "__main__":
     if app_token:
