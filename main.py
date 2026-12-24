@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 from handler import get_queue_status
+from rate_limit import rate_limit
 
 load_dotenv()
 
@@ -13,9 +14,10 @@ signing_secret=os.environ.get("SLACK_SIGNING_SECRET")
 base_url=os.environ.get("BASE_URL")
 endpoint=f"{base_url}/queue/"
 channel_id=os.environ.get("SLACK_NOTIFICATION_CHANNEL_ID")
+notifications=os.environ.get("SLACK_NOTIFICATIONS_ENABLED", "False")
+rate_limits=os.getenv("SLACK_RATE_LIMITS", "False")
 
 old_projects=None
-notifications=False
 
 app=App(token=bot_token, signing_secret=signing_secret)
 
@@ -38,8 +40,12 @@ def handle_bot_ping(event, say, logger):
 
     thread_timestamp = event.get("ts")
     respond_fn=lambda text: say(text=text, thread_ts=thread_timestamp)
+    user_id = event["user"]
 
     get_queue_status(respond_fn, logger, endpoint, notifications, old_projects, channel_id, app)
+
+    if rate_limits:
+        rate_limit(user_id, logger)
 
 if __name__ == "__main__":
     if app_token:
