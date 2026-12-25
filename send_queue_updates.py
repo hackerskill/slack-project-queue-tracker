@@ -9,10 +9,9 @@ load_dotenv()
 from handler import fetch_queue_status
 
 bot_token=os.environ.get("SLACK_BOT_TOKEN")
-signing_secret=os.environ.get("SLACK_SIGNING_SECRET")
 channel_id=os.environ.get("SLACK_NOTIFICATION_CHANNEL_ID")
 
-app=App(token=bot_token, signing_secret=signing_secret)
+app=App(token=bot_token)
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
