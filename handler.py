@@ -1,9 +1,22 @@
+import os
 import requests
 import time
 from datetime import datetime
 from notifications import new_project_update
 
-def get_queue_status(respond, logger, endpoint, notifications, old_projects, channel_id, app):
+def parse_bool(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "True"}
+    return bool(value)
+
+base_url=os.environ.get("BASE_URL")
+endpoint=f"{base_url}/queue/"
+channel_id=os.environ.get("SLACK_NOTIFICATION_CHANNEL_ID")
+notifications=parse_bool(os.environ.get("SLACK_NOTIFICATIONS_ENABLED", "False"))
+
+def get_queue_status(respond, logger, old_projects, app):
     max_attempts=3
     for attempt in range(max_attempts):
         try:
@@ -29,20 +42,23 @@ def get_queue_status(respond, logger, endpoint, notifications, old_projects, cha
     if response:
         if response.status_code==200:
             data=response.json()
-            status=data.get("status", "")
-            total_projects=data.get("total_projects", "")
-            project_t1=data.get("project_t1", "")
-            project_t2=data.get("project_t2", "")
-            project_t3=data.get("project_t3", "")
-            fraud_review=data.get("fraud_review", "")
-            oldest_hours=(data.get("oldest_hours", ""))//24
-            timestamp=data.get("timestamp", "")
 
-            timestamp_time=datetime.fromisoformat(timestamp.replace("Z", "+00:00")) if timestamp else None
+            queue_summary= {
+                "status": data.get("status", ""),
+                "total_projects": data.get("total_projects", 0),
+                "project_t1": data.get("project_t1", 0),
+                "project_t2": data.get("project_t2", 0),
+                "project_t3": data.get("project_t3", 0),
+                "fraud_review": data.get("fraud_review", 0),
+                "oldest_hours": (data.get("oldest_hours", 0)) // 24,
+                "timestamp": data.get("timestamp", ""),
+            }
+
+            timestamp_time=datetime.fromisoformat(queue_summary["timestamp"].replace("Z", "+00:00")) if queue_summary["timestamp"] else None
             final_timestamp_time=timestamp_time.strftime("%B %d, %Y at %I:%M %p") if timestamp_time else "N/A"
 
-            if status=="success":
-                respond(f"Total projects: *{total_projects}*\nProject T1: *{project_t1}*\nProject T2: *{project_t2}*\nProject T3: *{project_t3}*\nFraud Review: *{fraud_review}*\nOldest: *{oldest_hours} days*\nTimestamp: *{final_timestamp_time}*\n")
+            if queue_summary["status"]=="success":
+                respond(f"Total projects: *{queue_summary['total_projects']}*\nProject T1: *{queue_summary['project_t1']}*\nProject T2: *{queue_summary['project_t2']}*\nProject T3: *{queue_summary['project_t3']}*\nFraud Review: *{queue_summary['fraud_review']}*\nOldest: *{queue_summary['oldest_hours']} days*\nTimestamp: *{final_timestamp_time}*\n")
             else:
                 respond("Error Occured")
 
@@ -52,4 +68,5 @@ def get_queue_status(respond, logger, endpoint, notifications, old_projects, cha
             respond(f"Unexpected error: {response.status_code}, {response.json()}")
 
     if notifications:
-        new_project_update(total_projects, old_projects, project_t1, project_t2, project_t3, fraud_review, logger, channel_id, app)
+        print(f"Sending notification to Slack channel {channel_id}...")
+        app.client.chat_postMessage(channel=channel_id, text=new_project_update(queue_summary, old_projects, logger))

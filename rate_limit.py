@@ -2,9 +2,6 @@ import os
 import json
 import threading
 from datetime import datetime, timezone
-from dotenv import load_dotenv
-
-load_dotenv()
 
 db_path=os.environ.get("RATE_STATE_FILE", "rate_state.json")
 user_rate_limit_count=int(os.environ.get("USER_MAX_PER_DAY"))
@@ -71,13 +68,16 @@ def rate_limit(user_id, logger):
         db["global"]["count"]+=1
         if user_id not in db["users"]:
             db["users"][user_id]={"count": 1}
+            db["global"]["hour_count"]+=1
+            save_db(db)
             return False
         else:
-            db["global"]["hour_count"]+=1
             if db["users"][user_id]["count"] >= user_rate_limit_count or db["global"]["hour_count"] >= channel_rate_limit_count:
                 logger.info(f"Rate limit exceeded.")
+                save_db(db)
                 return True
             else:
                 db["users"][user_id]["count"]+=1
                 db["global"]["hour_count"]+=1
-        save_db(db)
+                save_db(db)
+        print(db)

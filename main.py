@@ -3,18 +3,16 @@ import logging
 from dotenv import load_dotenv
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
-from handler import get_queue_status
-from rate_limit import rate_limit
 
 load_dotenv()
+
+from handler import get_queue_status
+from rate_limit import rate_limit
 
 app_token=os.environ.get("SLACK_APP_TOKEN")
 bot_token=os.environ.get("SLACK_BOT_TOKEN")
 signing_secret=os.environ.get("SLACK_SIGNING_SECRET")
-base_url=os.environ.get("BASE_URL")
-endpoint=f"{base_url}/queue/"
 channel_id=os.environ.get("SLACK_NOTIFICATION_CHANNEL_ID")
-notifications=os.environ.get("SLACK_NOTIFICATIONS_ENABLED", "False")
 rate_limits=os.getenv("SLACK_RATE_LIMITS", "False")
 
 old_projects=None
@@ -32,7 +30,7 @@ def handle_some_command(ack, respond, command, logger):
 
     logger.info(f"Queue called by {command['user_name']}({command['user_id']}) in channel {command['channel_name']}({command['channel_id']}) using command {command['command']}")
 
-    get_queue_status(respond, logger, endpoint, notifications, old_projects, channel_id, app)
+    get_queue_status(respond, logger, old_projects, app)
 
 @app.event("app_mention")
 def handle_bot_ping(event, say, logger):
@@ -45,7 +43,7 @@ def handle_bot_ping(event, say, logger):
     if rate_limit(user_id, logger):
         return
 
-    get_queue_status(respond_fn, logger, endpoint, notifications, old_projects, channel_id, app)
+    get_queue_status(respond_fn, logger, old_projects, app)
 
 if __name__ == "__main__":
     if app_token:
