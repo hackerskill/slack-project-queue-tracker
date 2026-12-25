@@ -39,15 +39,6 @@ def fetch_queue_status(logger):
                 logger.error(f"Request failed: {e}, try again later.")
                 return
 
-    return response
-
-def get_queue_status(respond, logger, old_projects, app):
-    response = fetch_queue_status(logger)
-
-    if type(response) is not requests.Response:                 
-        respond(f"Request failed, try again later.")
-        return
-
     if response:
         if response.status_code==200:
             data=response.json()
@@ -64,18 +55,29 @@ def get_queue_status(respond, logger, old_projects, app):
             }
 
             timestamp_time=datetime.fromisoformat(queue_summary["timestamp"].replace("Z", "+00:00")) if queue_summary["timestamp"] else None
-            final_timestamp_time=timestamp_time.strftime("%B %d, %Y at %I:%M %p") if timestamp_time else "N/A"
+            queue_summary["timestamp"]=timestamp_time.strftime("%B %d, %Y at %I:%M %p") if timestamp_time else "N/A"
 
-            if queue_summary["status"]=="success":
-                respond(f"Total projects: *{queue_summary['total_projects']}*\nProject T1: *{queue_summary['project_t1']}*\nProject T2: *{queue_summary['project_t2']}*\nProject T3: *{queue_summary['project_t3']}*\nFraud Review: *{queue_summary['fraud_review']}*\nOldest: *{queue_summary['oldest_hours']} days*\nTimestamp: *{final_timestamp_time}*\n")
-            else:
-                logger.error(f"Unexpected response status: {queue_summary['status']}")
-                respond("Error Occured")
+            return queue_summary
 
         elif response.status_code==400:
-            respond(f"Bad request: {response.json()}")
+            logger.error(f"Bad request: {response.json()}")
         else:
-            respond(f"Unexpected error: {response.status_code}, {response.json()}")
+            logger.error(f"Unexpected error: {response.status_code}, {response.json()}")
+
+    return None
+
+def get_queue_status(respond, logger, old_projects, app):
+    queue_summary = fetch_queue_status(logger)
+
+    if type(queue_summary) is not dict:                 
+        respond(f"Request failed, try again later.")
+        return
+
+    if queue_summary["status"]=="success":
+        respond(f"Total projects: *{queue_summary['total_projects']}*\nProject T1: *{queue_summary['project_t1']}*\nProject T2: *{queue_summary['project_t2']}*\nProject T3: *{queue_summary['project_t3']}*\nFraud Review: *{queue_summary['fraud_review']}*\nOldest: *{queue_summary['oldest_hours']} days*\nTimestamp: *{queue_summary['timestamp']}*\n")
+    else:
+        logger.error(f"Unexpected response status: {queue_summary['status']}")
+        respond("Error Occured")
 
     if notifications:
         app.client.chat_postMessage(channel=channel_id, text=new_project_update(queue_summary, old_projects, logger))
