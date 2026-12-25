@@ -16,7 +16,7 @@ endpoint=f"{base_url}/queue/"
 channel_id=os.environ.get("SLACK_NOTIFICATION_CHANNEL_ID")
 notifications=parse_bool(os.environ.get("SLACK_NOTIFICATIONS_ENABLED", "False"))
 
-def get_queue_status(respond, logger, old_projects, app):
+def fetch_queue_status(logger):
     max_attempts=3
     for attempt in range(max_attempts):
         try:
@@ -24,7 +24,7 @@ def get_queue_status(respond, logger, old_projects, app):
             if response.status_code==429:
                 logger.warning(f"Rate limited (429). Attempt {attempt + 1}/{max_attempts}.")
                 retry_after=int(response.headers.get("Retry-After", 1))
-                respond(f"Too many requests: {response.json()}, retrying in {retry_after} seconds...")
+                logger.info(f"Too many requests: {response.json()}, retrying in {retry_after} seconds...")
                 time.sleep(retry_after)
                 continue
             else:
@@ -36,8 +36,17 @@ def get_queue_status(respond, logger, old_projects, app):
                 time.sleep(1)
                 continue
             else:
-                respond(f"Request failed: {e}, try again later.")
+                logger.error(f"Request failed: {e}, try again later.")
                 return
+
+    return response
+
+def get_queue_status(respond, logger, old_projects, app):
+    response = fetch_queue_status(logger)
+
+    if type(response) is not requests.Response:                 
+        respond(f"Request failed, try again later.")
+        return
 
     if response:
         if response.status_code==200:
@@ -60,6 +69,7 @@ def get_queue_status(respond, logger, old_projects, app):
             if queue_summary["status"]=="success":
                 respond(f"Total projects: *{queue_summary['total_projects']}*\nProject T1: *{queue_summary['project_t1']}*\nProject T2: *{queue_summary['project_t2']}*\nProject T3: *{queue_summary['project_t3']}*\nFraud Review: *{queue_summary['fraud_review']}*\nOldest: *{queue_summary['oldest_hours']} days*\nTimestamp: *{final_timestamp_time}*\n")
             else:
+                logger.error(f"Unexpected response status: {queue_summary['status']}")
                 respond("Error Occured")
 
         elif response.status_code==400:
@@ -68,5 +78,4 @@ def get_queue_status(respond, logger, old_projects, app):
             respond(f"Unexpected error: {response.status_code}, {response.json()}")
 
     if notifications:
-        print(f"Sending notification to Slack channel {channel_id}...")
         app.client.chat_postMessage(channel=channel_id, text=new_project_update(queue_summary, old_projects, logger))

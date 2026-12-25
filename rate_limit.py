@@ -80,4 +80,3 @@ def rate_limit(user_id, logger):
                 db["users"][user_id]["count"]+=1
                 db["global"]["hour_count"]+=1
                 save_db(db)
-        print(db)
